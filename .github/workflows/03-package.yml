@@ -18,8 +18,9 @@ env:
   # fusion des chargements, message RAM, et C7 - le moteur tourne dans un
   # processus enfant, l'API survit a son plantage).
   # Bump both ids AND SUDO_STUDIO_REF together whenever the reference moves.
-  # P72 pins : 01 + 02 ont tourne sur Sudo-studio main 5ea5efe (le code du
-  # moteur est identique dans 78f9890 : seul scripts/agent-p72.ps1 change).
+  # P72 pins : 01 + 02 ont tourne sur Sudo-studio main 5ea5efe. Les commits
+  # suivants (78f9890, bae5634) ne touchent QUE scripts/ : le moteur livre est
+  # identique, seul le banc d'essai du paquet a change.
   # (les commits suivants ne touchent que tests/rapport/workflow).
   # (chemin rapide ACTIF PAR DEFAUT dans le moteur, preuve en-tete
   #  "chemin rapide: actif [source=produit]"; L3 corrige : le tour de reprise
@@ -29,7 +30,7 @@ env:
   # Reference du code Sudo-studio : la TETE de main au moment des builds 01/02.
   # P69 : tout le travail est sur main (aucune branche), donc le paquet est
   # construit depuis main et le garde-fou compare les pins a ce commit.
-  SUDO_STUDIO_REF: "78f9890d16d9a822394709895ce3bb8f34c637d6"
+  SUDO_STUDIO_REF: "bae5634b7adb885625fc7eb96c2fba7aaac8b204"
 
 jobs:
   build:
@@ -837,9 +838,10 @@ jobs:
           if (Test-Path $p72) { Remove-Item $p72 -Recurse -Force }
           $ip = Start-Process -FilePath (Join-Path (Get-Location) 'smoke-dl\SudoStudio-Setup.exe') -ArgumentList '/SILENT','/NORESTART',("/DIR=$p72") -Wait -PassThru
           if ($ip.ExitCode -ne 0) { throw 'p72 reinstall failed' }
-          # -SkipModel : aucun modele dans ce job ; T12 est ecrite SKIP, jamais PASS.
+          # Le banc lance lui-meme un fournisseur STUB local (scripts/smoke/p72-stub.js),
+          # exactement comme le job agent-e2e : aucun runtime de modele n'est requis.
           $env:SUDO_P70_FASTPATH = $null
-          powershell -NoProfile -ExecutionPolicy Bypass -File _sudo-studio-source\scripts\agent-p72.ps1 -InstallDir $p72 -OutDir (Join-Path (Get-Location) 'p72-out') -SkipModel
+          powershell -NoProfile -ExecutionPolicy Bypass -File _sudo-studio-source\scripts\agent-p72.ps1 -InstallDir $p72 -OutDir (Join-Path (Get-Location) 'p72-out')
           if ($LASTEXITCODE -ne 0) { throw 'P72 banc installe FAILED (voir p72-out)' }
       - name: Copier le journal de l agent (diagnostic P72)
         if: always()
