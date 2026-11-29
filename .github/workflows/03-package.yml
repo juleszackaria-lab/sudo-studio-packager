@@ -18,12 +18,16 @@ env:
   # fusion des chargements, message RAM, et C7 - le moteur tourne dans un
   # processus enfant, l'API survit a son plantage).
   # Bump both ids AND SUDO_STUDIO_REF together whenever the reference moves.
-  BACKEND_RUN_ID: "45886509163"
-  RUNTIME_RUN_ID: "45886511738"
+  # P72 pins : 01 + 02 ont tourne sur Sudo-studio main 8e05a2d3
+  # (chemin rapide ACTIF PAR DEFAUT dans le moteur, preuve en-tete
+  #  "chemin rapide: actif [source=produit]"; L3 corrige : le tour de reprise
+  #  journalise "turn start" et parle francais; audit deterministe repare).
+  BACKEND_RUN_ID: "46241787568"
+  RUNTIME_RUN_ID: "46241789490"
   # Reference du code Sudo-studio : la TETE de main au moment des builds 01/02.
   # P69 : tout le travail est sur main (aucune branche), donc le paquet est
   # construit depuis main et le garde-fou compare les pins a ce commit.
-  SUDO_STUDIO_REF: "57ba937d09bbd8e2970d1f49c7894617b2b596a2"
+  SUDO_STUDIO_REF: "8e05a2d3d6b7400d1ac233e2f7554c0b180a971e"
 
 jobs:
   build:
@@ -824,15 +828,33 @@ jobs:
         run: |
           $un = Join-Path $env:TEMP 'SudoMatrix\unins000.exe'
           if (Test-Path $un) { Start-Process -FilePath $un -ArgumentList '/SILENT','/NORESTART' -Wait }
+      - name: P72 - banc du mode agent sur le produit installe (T0..T12)
+        shell: powershell
+        run: |
+          $p72 = Join-Path $env:TEMP 'SudoP72'
+          if (Test-Path $p72) { Remove-Item $p72 -Recurse -Force }
+          $ip = Start-Process -FilePath (Join-Path (Get-Location) 'smoke-dl\SudoStudio-Setup.exe') -ArgumentList '/SILENT','/NORESTART',("/DIR=$p72") -Wait -PassThru
+          if ($ip.ExitCode -ne 0) { throw 'p72 reinstall failed' }
+          # -SkipModel : aucun modele dans ce job ; T12 est ecrite SKIP, jamais PASS.
+          $env:SUDO_P70_FASTPATH = $null
+          powershell -NoProfile -ExecutionPolicy Bypass -File _sudo-studio-source\scripts\agent-p72.ps1 -InstallDir $p72 -OutDir (Join-Path (Get-Location) 'p72-out') -SkipModel
+          if ($LASTEXITCODE -ne 0) { throw 'P72 banc installe FAILED (voir p72-out)' }
+      - name: Uninstall p72 copy
+        if: always()
+        shell: powershell
+        run: |
+          $un = Join-Path $env:TEMP 'SudoP72\unins000.exe'
+          if (Test-Path $un) { Start-Process -FilePath $un -ArgumentList '/SILENT','/NORESTART' -Wait }
       - name: Upload smoke + e2e logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: smoke-logs
-          path: |
+          path:   |
             smoke-out/
             e2e-out/
             matrix-result.json
+            p72-out/
 
   screenshot-windows:
     name: P32 screenshots (dark + light, best-effort)
