@@ -17,7 +17,10 @@ env:
   # legale, battement de coeur, superviseur qui nomme le code de sortie,
   # fusion des chargements, message RAM, et C7 - le moteur tourne dans un
   # processus enfant, l'API survit a son plantage).
-  # P74 : ref = tete de main apres le commit P74 (catalogue unique, comptes,
+  # P74 : ref = tete de main apres le commit P74 (b1b0731 : correctif du smoke
+  # P73-D, scripts seulement -> 01/02 restent valides, equivalence verifiee par
+  # le garde-fou 'artifacts built from current main').
+  # detail precedent (catalogue unique, comptes,
   # mode etanche, scripts PC). 01 (46945584684, 1,3 min) et 02 (46945598092,
   # 13,5 min) ont ete construits sur CETTE reference, le 2026-12-02.
   # Bump both ids AND SUDO_STUDIO_REF together whenever the reference moves.
@@ -33,7 +36,7 @@ env:
   # Reference du code Sudo-studio : la TETE de main au moment des builds 01/02.
   # P69 : tout le travail est sur main (aucune branche), donc le paquet est
   # construit depuis main et le garde-fou compare les pins a ce commit.
-  SUDO_STUDIO_REF: "2045a529d0a839c82153a754fb85f9c1aeb5d8c3"
+  SUDO_STUDIO_REF: "b1b07313b301fb79c35956f0fa2356bb75f329bb"
 
 jobs:
   build:
