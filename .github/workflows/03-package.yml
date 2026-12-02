@@ -36,7 +36,7 @@ env:
   # Reference du code Sudo-studio : la TETE de main au moment des builds 01/02.
   # P69 : tout le travail est sur main (aucune branche), donc le paquet est
   # construit depuis main et le garde-fou compare les pins a ce commit.
-  SUDO_STUDIO_REF: "f84dc50c37ba615b82090d3ebefaf91ec96a89f4"
+  SUDO_STUDIO_REF: "59a73e767d12671da4a6b15cdbd025f9bd957006"
 
 jobs:
   build:
