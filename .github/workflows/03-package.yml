@@ -31,12 +31,12 @@ env:
   # (chemin rapide ACTIF PAR DEFAUT dans le moteur, preuve en-tete
   #  "chemin rapide: actif [source=produit]"; L3 corrige : le tour de reprise
   #  journalise "turn start" et parle francais; audit deterministe repare).
-  BACKEND_RUN_ID: "46945584684"
-  RUNTIME_RUN_ID: "46945598092"
+  BACKEND_RUN_ID: "47641673753"
+  RUNTIME_RUN_ID: "47641676207"
   # Reference du code Sudo-studio : la TETE de main au moment des builds 01/02.
   # P69 : tout le travail est sur main (aucune branche), donc le paquet est
   # construit depuis main et le garde-fou compare les pins a ce commit.
-  SUDO_STUDIO_REF: "acfce78bf37120afff7a5fbb56d45ae899016a0d"
+  SUDO_STUDIO_REF: "fb807bb366bfee19bf0455a154a6d48f6cfd0f13"
 
 jobs:
   build:
@@ -672,6 +672,8 @@ jobs:
             '',
             '[Files]',
             'Source: "build\SudoStudio\*"; DestDir: "{app}"; Flags: recursesubdirs',
+            '; E1-3 : ligne explicite, le manifeste ne doit jamais dependre d un filtre',
+            'Source: "build\SudoStudio\build-manifest.json"; DestDir: "{app}"; Flags: ignoreversion',
             '',
             '[InstallDelete]',
             'Type: filesandordirs; Name: "{app}\extensions\sudo-ai"',
@@ -705,6 +707,12 @@ jobs:
             }
           } else {
             Write-Warning "Wizard bitmaps missing - installer will use default wizard images."
+          }
+          # E1-3 : pas de paquet sans manifeste de build (sinon agent.log dit
+          # "agent=inconnu backend=inconnu runtime=inconnu | manifest=absent").
+          if (-not (Test-Path 'build\SudoStudio\build-manifest.json')) {
+            Write-Error 'build-manifest.json absent de build\SudoStudio : paquet refuse (E1-3)'
+            exit 1
           }
           $lines | Out-File -FilePath "installer.iss" -Encoding ASCII
           Write-Host "installer.iss created."
