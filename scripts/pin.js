@@ -150,19 +150,24 @@ async function main() {
   console.log('[OK] 01 vert : run ' + be.run.id + ' (' + be.run.created_at + ')');
   console.log('[OK] 02 vert : run ' + rt.run.id + ' (' + rt.run.created_at + ')');
 
-  const next = renderBlock(ref, String(be.run.id), String(rt.run.id), before.ref);
-  const re = /^\s*BACKEND_RUN_ID:[^\n]*\n\s*RUNTIME_RUN_ID:[^\n]*\n\s*SUDO_STUDIO_REF:[^\n]*/m;
-  if (!re.test(text)) {
-    console.error('[FAIL] les trois lignes ne sont pas contigues dans 03-package.yml : reecriture manuelle requise.');
+  // Les trois lignes ne sont pas forcement contigues (des commentaires
+  // peuvent s'intercaler) : on remplace chaque valeur independamment, sans
+  // deplacer ni supprimer aucun commentaire.
+  const updated = text
+    .replace(/^(\s*)BACKEND_RUN_ID:\s*"[^"]*"/m, '$1BACKEND_RUN_ID: "' + String(be.run.id) + '"')
+    .replace(/^(\s*)RUNTIME_RUN_ID:\s*"[^"]*"/m, '$1RUNTIME_RUN_ID: "' + String(rt.run.id) + '"')
+    .replace(/^(\s*)SUDO_STUDIO_REF:\s*"[^"]*"/m,
+      '$1SUDO_STUDIO_REF: "' + ref + '"' + (before.ref && before.ref !== ref ? ' # H1-F ; ancien : "' + before.ref + '"' : ''));
+  if (updated === text && (before.backend !== String(be.run.id) || before.runtime !== String(rt.run.id) || before.ref !== ref)) {
+    console.error('[FAIL] reecriture impossible : verifier la forme du bloc d epinglage.');
     process.exit(6);
   }
-  const updated = text.replace(re, next);
 
   console.log('');
   console.log('--- avant ---');
   console.log(renderBlock(before.ref, before.backend, before.runtime, null));
   console.log('--- apres ---');
-  console.log(next);
+  console.log(renderBlock(ref, String(be.run.id), String(rt.run.id), before.ref));
   console.log('');
 
   if (updated === text) {
