@@ -76,6 +76,56 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File "_sudo-studio-source\scripts\ci\check-runtime-fresh.ps1" -RunId $env:RUNTIME_RUN_ID -SourceDir _sudo-studio-source
           if ($LASTEXITCODE -ne 0) { Write-Error 'stale runtime artifact gate failed'; exit 1 }
 
+      # -- 1d. H1-E (audit 7.1) : sources uniques verifiees AU MOMENT DU PAQUET --
+      # Trois tables d'editions vivaient en trois endroits. Ici on compare pour
+      # de vrai (contenu, pas confiance) : la table du keygen de CE depot doit
+      # etre identique a editions.json du commit epingle, et la version de
+      # l'installateur doit egaler version.json.
+      - name: Sources uniques (editions + version)
+        shell: pwsh
+        run: |
+          $src = '_sudo-studio-source'
+          $editions = Get-Content (Join-Path $src 'editions.json') -Raw | ConvertFrom-Json
+          $ver = Get-Content (Join-Path $src 'version.json') -Raw | ConvertFrom-Json
+          Write-Host ("[H1-E] version.json = {0}" -f $ver.version)
+
+          # 1. backend et extension lisent des copies generees : elles doivent etre identiques.
+          node (Join-Path $src 'scripts/ci/sync-editions.js') --check
+          if ($LASTEXITCODE -ne 0) { Write-Error '[H1-E] copies editions.json divergentes'; exit 1 }
+          node (Join-Path $src 'scripts/ci/sync-version.js') --check
+          if ($LASTEXITCODE -ne 0) { Write-Error '[H1-E] version produit divergente'; exit 1 }
+
+          # 2. la table du keygen (ce depot) doit egaler editions.json.
+          $k = Get-Content 'license-keygen.js' -Raw
+          $missing = @()
+          foreach ($id in $editions.order) {
+            $e = $editions.editions.$id
+            $pattern = [regex]::Escape($id) + "\s*:\s*\[([^\]]*)\]"
+            $m = [regex]::Match($k, $pattern)
+            if (-not $m.Success) { $missing += ("edition absente du keygen : " + $id); continue }
+            $kf = @($m.Groups[1].Value -split ',' | ForEach-Object { $_.Trim().Trim("'").Trim('"') } | Where-Object { $_ })
+            $ef = @($e.features)
+            if (($kf -join ',') -ne ($ef -join ',')) {
+              $missing += ("edition " + $id + " : keygen=[" + ($kf -join ',') + "] editions.json=[" + ($ef -join ',') + "]")
+            }
+          }
+          if ($missing.Count -gt 0) {
+            $missing | ForEach-Object { Write-Host ("[H1-E][FAIL] " + $_) }
+            Write-Error '[H1-E] la table du keygen differe de editions.json : paquet refuse'
+            exit 1
+          }
+          Write-Host ("[H1-E][OK] keygen = editions.json ({0} editions) et version {1} partout" -f $editions.order.Count, $ver.version)
+
+          # 3. la version de l'installateur doit etre celle de version.json.
+          $issTxt = Get-Content (Join-Path $src 'installer.iss') -Raw
+          $mi = [regex]::Match($issTxt, '#define MyAppVersion\s+"([^"]+)"')
+          if (-not $mi.Success) { Write-Error '[H1-E] version introuvable dans installer.iss'; exit 1 }
+          if ($mi.Groups[1].Value -ne $ver.version) {
+            Write-Error ("[H1-E] installer.iss=" + $mi.Groups[1].Value + " mais version.json=" + $ver.version)
+            exit 1
+          }
+          Write-Host "[H1-E][OK] installer.iss = version.json"
+
       # -- 2. Copy sudo-ai-extension --------------------------------------------
       - name: Copy sudo-ai-extension into workspace
         shell: cmd

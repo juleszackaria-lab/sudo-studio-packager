@@ -40,11 +40,41 @@ construit a partir d'un code non teste.
 
 ## Mise a jour d'une epingle
 
+Depuis H1-F (audit 7.8) le geste est SCRIPTE : `scripts/pin.js`. Le jeton passe
+par une variable d'environnement, jamais par le disque.
+
+```bash
+export GITHUB_TOKEN=...
+node scripts/pin.js            # essai a blanc : affiche le diff, n'ecrit rien
+node scripts/pin.js -Write     # applique les trois valeurs ensemble
+```
+
+Le script lit la tete de `main` (ou `-Ref <sha>`), cherche les derniers runs
+VERTS de `01` et `02` sur ce SHA exact, refuse si l'un des deux manque, puis
+reecrit `BACKEND_RUN_ID`, `RUNTIME_RUN_ID` et `SUDO_STUDIO_REF` **ensemble**.
+
+A la main (si le script ne peut pas tourner) :
+
 1. Pousser sur `main` de `Sudo-studio`.
 2. Attendre la fin des runs `01` et `02` construits sur ce commit ; ils doivent etre verts.
 3. Reporter dans `03-package.yml` : `SUDO_STUDIO_REF` (le SHA), puis `BACKEND_RUN_ID` et
    `RUNTIME_RUN_ID` (les deux identifiants de run), **les trois ensemble**.
 4. Lancer « SudoStudio Stable Build » sur `main`.
+
+## Sources uniques verifiees au paquet (H1-E)
+
+- `editions.json` (depot produit) est la SEULE table des editions ; le workflow
+  compare, contenu en main, la table de `license-keygen.js` et refuse le paquet
+  si elles divergent ;
+- `version.json` (depot produit) est la SEULE version produit ; l'installateur
+  et le manifeste de build doivent afficher la meme.
+
+## Epingles Linux
+
+**Epingles Linux gelees jusqu'a la phase Linux.** `04-package-linux.yml` garde
+ses valeurs historiques (`43639603148` / `43639606603` / `a56713fd`) et n'est
+pas aligne sur les epingles Windows : ne pas lancer ces workflows, ne pas les
+re-piner tant que la phase Linux n'est pas ouverte.
 
 ## Workflows de ce depot
 
